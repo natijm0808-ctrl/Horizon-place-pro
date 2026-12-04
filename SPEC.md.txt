@@ -1,0 +1,7 @@
+# Especificação - Horizon Place
+Plataforma sem login que abriga servidores (API) Node.js/PHP; o site fica hospedado em outro lugar.
+- Sala: código até 4 dígitos + token longo + chave de recuperação; código sozinho = visitante; expira por inatividade.
+- Servidor: criado de link direto .js/.php; URL técnica HTTPS; CORS por domínios permitidos; logs, status, reinício automático.
+- Hibernação: inatividade (30 min) para e criptografa; 503 enquanto hiberna; só o dono acorda; 30 dias hibernado => apagado e chave destruída.
+- Criptografia: AES-256-GCM, chave por servidor guardada pelo Horizon fora do volume (KMS/Vault); a plataforma consegue acessar.
+- Segurança: rate limit por IP, containers sem privilégios, egress restrito, denúncia de abuso, LGPD.

@@ -1,0 +1,47 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Horizon Place</title>
+<link rel="stylesheet" href="logo.css">
+<style>body{font-family:system-ui;background:#0b1220;color:#e8eefc;max-width:720px;margin:0 auto;padding:24px}
+button,input{padding:10px;border-radius:8px;border:0;margin:4px 0;font-size:15px}button{background:#3b82f6;color:#fff;cursor:pointer}
+input{background:#18233a;color:#fff;width:100%;box-sizing:border-box}.card{background:#111a2e;padding:16px;border-radius:12px;margin:12px 0}
+small{color:#8da2c9}code{color:#7dd3fc}#msg{color:#fca5a5;margin-top:8px}.badge{background:#334155;border-radius:6px;padding:2px 8px;font-size:13px}pre{white-space:pre-wrap}</style>
+<div class="brand"><div class="linus"><i class="shirt"></i><i class="neck"></i><i class="head"></i><i class="hair"></i><i class="hair-l"></i><i class="hair-r"></i>
+<i class="brow l"></i><i class="brow r"></i><i class="glass l"></i><i class="glass r"></i><i class="bridge"></i><i class="eye l"></i><i class="eye r"></i><i class="nose"></i><i class="mouth"></i></div>
+<div><h1>Horizon Place</h1><small>Abrigue o servidor (API) do seu site. Sem login.</small></div></div>
+<div id="home" class="card"><button id="bCreate">Criar código de sala</button><hr>
+<input id="code" placeholder="Código da sala (até 4 dígitos)" maxlength="4" inputmode="numeric">
+<input id="rec" placeholder="Chave de recuperação (opcional, para entrar como dono em outro aparelho)">
+<button id="bEnter">Entrar com código</button><div id="msg"></div></div>
+<div id="room" class="card" hidden><h2>Sala <span id="rc"></span> <span class="badge" id="role"></span></h2>
+<button id="bLeave">Sair da sala</button><div id="secret"></div>
+<div id="owner"><input id="url" placeholder="Link direto do arquivo .js ou .php">
+<input id="origins" placeholder="Domínios permitidos (CORS), separados por vírgula">
+<button id="bAdd">Criar servidor</button></div><div id="list"></div></div>
+<p class="tribute">Homenagem a Linus Torvalds, criador do Linux e do Git.</p>
+<script>
+const $=i=>document.getElementById(i);
+let code="",tokens={},owner=false;
+try{tokens=JSON.parse(localStorage.hzTokens||"{}")}catch(e){}
+function msg(t){$("msg").textContent=t||""}
+if(location.protocol==="file:")msg("Abra pelo servidor: rode node server.js e acesse http://localhost:3000");
+async function api(p,m,b){let r;try{r=await fetch(p,{method:m||"GET",headers:{"content-type":"application/json","x-token":tokens[code]||""},body:b?JSON.stringify(b):undefined})}
+ catch(e){throw new Error("Não consegui falar com o servidor. Ele está rodando (node server.js) e você acessou por http://localhost:3000?")}
+ const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||("erro "+r.status));return j}
+function saveTok(){try{localStorage.hzTokens=JSON.stringify(tokens)}catch(e){}}
+async function createRoom(){msg("Criando...");try{const j=await api("/api/rooms","POST",{});code=j.code;tokens[code]=j.token;saveTok();owner=true;show();
+ $("secret").innerHTML="<p><small>Seu código é <b>"+j.code+"</b>. Chave de recuperação (aparece só agora, guarde):</small><br><code>"+j.recoveryKey+"</code></p>";msg("")}catch(e){msg(e.message)}}
+async function enter(){const c=$("code").value.trim();if(!/^[0-9]{1,4}$/.test(c)){msg("Digite um código de até 4 dígitos.");return}
+ code=c;msg("Entrando...");try{const j=await api("/api/rooms/enter","POST",{code:c,recoveryKey:$("rec").value.trim()||undefined});if(j.token)tokens[c]=j.token;owner=!!j.owner;saveTok();show();msg("")}catch(e){msg(e.message)}}
+function leave(){code="";$("home").hidden=false;$("room").hidden=true;$("secret").innerHTML="";msg("")}
+function show(){$("home").hidden=true;$("room").hidden=false;$("rc").textContent=code;$("role").textContent=owner?"dono":"visitante";$("owner").hidden=!owner;refresh()}
+function esc(t){return String(t).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]))}
+async function refresh(){if(!code)return;try{const j=await api("/api/rooms/"+code+"/servers");owner=!!j.owner;$("owner").hidden=!owner;$("role").textContent=owner?"dono":"visitante";
+ $("list").innerHTML=j.servers.length?j.servers.map(s=>"<div class=card><b>"+esc(s.name)+"</b> - "+s.status+"<br><small>URL: "+location.origin+"/s/"+code+"/"+s.id+"/</small>"+(owner?"<br>"+
+ "<button data-a=wake data-id="+s.id+">Acordar</button> <button data-a=hibernate data-id="+s.id+">Hibernar</button> <button data-a=delete data-id="+s.id+">Apagar</button><pre>"+esc((s.logs||[]).join("\n"))+"</pre>":"")+"</div>").join(""):"<p><small>Nenhum servidor nesta sala ainda.</small></p>"}catch(e){$("list").textContent=e.message}}
+async function addServer(){try{await api("/api/rooms/"+code+"/servers","POST",{url:$("url").value,origins:$("origins").value});$("url").value="";refresh()}catch(e){alert(e.message)}}
+async function act(id,a){try{a=="delete"?await api("/api/rooms/"+code+"/servers/"+id,"DELETE"):await api("/api/rooms/"+code+"/servers/"+id+"/"+a,"POST",{});refresh()}catch(e){alert(e.message)}}
+$("bCreate").addEventListener("click",createRoom);$("bEnter").addEventListener("click",enter);$("bLeave").addEventListener("click",leave);$("bAdd").addEventListener("click",addServer);
+$("code").addEventListener("keydown",e=>{if(e.key==="Enter")enter()});
+$("list").addEventListener("click",e=>{const b=e.target.closest("button");if(b)act(b.dataset.id,b.dataset.a)});
+setInterval(()=>{if(!$("room").hidden)refresh()},5000);
+</script></html>
